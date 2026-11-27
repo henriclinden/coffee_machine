@@ -1,0 +1,292 @@
+component CoffeeButton inherits Rectangle {
+    in property <string> label;
+    in property <image> icon;
+    in property <bool> selected;
+    callback clicked;
+
+    background: root.selected ? #3A2C1E : #252320;
+    border-radius: 9px;
+    border-width: focus.has-focus ? 2px : 0px;
+    border-color: #C99B5B;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+    accessible-action-default => { root.clicked(); }
+    forward-focus: focus;
+
+    Image {
+        x: 14px;
+        y: (parent.height - 40px) / 2;
+        width: 40px;
+        height: 40px;
+        source: root.icon;
+    }
+    Text {
+        x: 60px;
+        width: parent.width - 68px;
+        height: parent.height;
+        text: root.label;
+        color: #F1E8D8;
+        font-size: 15px;
+        font-weight: root.selected ? 600 : 500;
+        vertical-alignment: center;
+    }
+    TouchArea {
+        clicked => { focus.focus(); root.clicked(); }
+    }
+    focus := FocusScope {
+        width: 0px;
+        height: 0px;
+        key-pressed(event) => {
+            if event.text == " " || event.text == "\n" {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+}
+
+component ActionButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> primary;
+    in property <bool> checkable;
+    in-out property <bool> checked;
+    callback clicked;
+
+    background: root.primary ? #C99B5B : (root.checked ? #61472D : #252320);
+    border-radius: 9px;
+    border-width: focus.has-focus ? 2px : (root.checked ? 1px : 0px);
+    border-color: root.primary ? #F1E8D8 : #C99B5B;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-checkable: root.checkable;
+    accessible-checked: root.checked;
+    accessible-action-default => { root.activate(); }
+    forward-focus: focus;
+
+    function activate() {
+        if root.checkable {
+            root.checked = !root.checked;
+        }
+        root.clicked();
+    }
+
+    Text {
+        text: root.label;
+        color: root.primary ? #21170D : #F1E8D8;
+        font-size: 16px;
+        font-weight: root.primary || root.checked ? 600 : 500;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    TouchArea {
+        clicked => { focus.focus(); root.activate(); }
+    }
+    focus := FocusScope {
+        width: 0px;
+        height: 0px;
+        key-pressed(event) => {
+            if event.text == " " || event.text == "\n" {
+                root.activate();
+                return accept;
+            }
+            reject
+        }
+    }
+}
+
+component BrewSlider inherits Rectangle {
+    in property <string> label;
+    in property <float> minimum: 0;
+    in property <float> maximum: 100;
+    in-out property <float> value;
+
+    accessible-role: slider;
+    accessible-label: root.label;
+    accessible-value: root.value;
+    accessible-value-minimum: root.minimum;
+    accessible-value-maximum: root.maximum;
+    accessible-value-step: 1;
+    accessible-action-set-value(v) => {
+        if v.is-float() { root.set-value(v.to-float()); }
+    }
+    accessible-action-increment => { root.set-value(root.value + 1); }
+    accessible-action-decrement => { root.set-value(root.value - 1); }
+    forward-focus: focus;
+
+    function set-value(value: float) {
+        root.value = clamp(value, root.minimum, root.maximum);
+    }
+
+    function set-from-position(position: length) {
+        root.set-value(root.minimum + clamp((position - 9px) / (root.width - 18px), 0, 1) * (root.maximum - root.minimum));
+    }
+
+    Rectangle {
+        x: 9px;
+        y: (parent.height - 4px) / 2;
+        width: parent.width - 18px;
+        height: 4px;
+        border-radius: 2px;
+        background: #514A40;
+    }
+    Rectangle {
+        x: 9px;
+        y: (parent.height - 4px) / 2;
+        width: (parent.width - 18px) * clamp((root.value - root.minimum) / (root.maximum - root.minimum), 0, 1);
+        height: 4px;
+        border-radius: 2px;
+        background: #C99B5B;
+    }
+    Rectangle {
+        x: (parent.width - self.width) * clamp((root.value - root.minimum) / (root.maximum - root.minimum), 0, 1);
+        y: (parent.height - self.height) / 2;
+        width: 18px;
+        height: 18px;
+        border-radius: 9px;
+        background: #F1E8D8;
+        border-width: focus.has-focus ? 2px : 0px;
+        border-color: #C99B5B;
+    }
+    TouchArea {
+        pointer-event(event) => {
+            if event.button == PointerEventButton.left && event.kind == PointerEventKind.down {
+                focus.focus();
+                root.set-from-position(self.mouse-x);
+            }
+        }
+        moved => {
+            if self.pressed { root.set-from-position(self.mouse-x); }
+        }
+    }
+    focus := FocusScope {
+        width: 0px;
+        height: 0px;
+        key-pressed(event) => {
+            if event.text == Key.RightArrow || event.text == Key.UpArrow {
+                root.set-value(root.value + 1);
+                return accept;
+            } else if event.text == Key.LeftArrow || event.text == Key.DownArrow {
+                root.set-value(root.value - 1);
+                return accept;
+            } else if event.text == Key.Home {
+                root.set-value(root.minimum);
+                return accept;
+            } else if event.text == Key.End {
+                root.set-value(root.maximum);
+                return accept;
+            }
+            reject
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    preferred-width: 800px;
+    preferred-height: 480px;
+    min-width: 800px;
+    min-height: 480px;
+    background: #181715;
+    default-font-family: "Inter";
+    default-font-size: 16px;
+
+    in property <int> brewed_cups: 0;
+    in property <string> op_time: "00:00:00";
+    in property <percent> water_level: 85%;
+    in property <percent> bean_level: 40%;
+    in-out property <string> selected_coffee: "Espresso";
+    in-out property <float> strength: 50.0;
+    in-out property <float> volume: 200.0;
+
+    callback brew_requested(string, float, float, bool, bool);
+
+    Image {
+        width: parent.width;
+        height: parent.height;
+        source: @image-url("assets/cafe.svg");
+        image-fit: cover;
+    }
+
+    Text {
+        x: 20px; y: 20px; width: 340px; height: 60px;
+        text: "Coffee brewer"; color: #F1E8D8; font-size: 24px; font-weight: 600;
+        vertical-alignment: center;
+    }
+    Text {
+        x: parent.width - 290px; y: 30px; width: 270px; height: 20px;
+        text: "Cups: \{brewed_cups}  |  Time: \{op_time}";
+        color: #B4AA9B; font-size: 14px; vertical-alignment: center;
+    }
+    Text {
+        x: parent.width - 290px; y: 50px; width: 270px; height: 20px;
+        text: "Water \{round(water_level * 100)}%     Beans \{round(bean_level * 100)}%";
+        color: #B4AA9B; font-size: 14px; vertical-alignment: center;
+    }
+
+    Text {
+        x: 20px; y: 95px; width: 200px; height: 25px;
+        text: "Choose your coffee"; color: #F1E8D8; font-weight: 600;
+        vertical-alignment: center;
+    }
+    CoffeeButton {
+        x: 20px; y: 130px; width: 200px; height: 75px;
+        label: "Espresso"; icon: @image-url("assets/espresso.svg");
+        selected: root.selected_coffee == self.label;
+        clicked => { root.selected_coffee = self.label; }
+    }
+    CoffeeButton {
+        x: 20px; y: 215px; width: 200px; height: 75px;
+        label: "Americano"; icon: @image-url("assets/americano.svg");
+        selected: root.selected_coffee == self.label;
+        clicked => { root.selected_coffee = self.label; }
+    }
+    CoffeeButton {
+        x: 20px; y: 300px; width: 200px; height: 75px;
+        label: "Latte"; icon: @image-url("assets/latte.svg");
+        selected: root.selected_coffee == self.label;
+        clicked => { root.selected_coffee = self.label; }
+    }
+    CoffeeButton {
+        x: 20px; y: 385px; width: 200px; height: 75px;
+        label: "Cappuccino"; icon: @image-url("assets/cappuccino.svg");
+        selected: root.selected_coffee == self.label;
+        clicked => { root.selected_coffee = self.label; }
+    }
+
+    Text {
+        x: 240px; y: 95px; width: parent.width - 260px; height: 24px;
+        text: "\{selected_coffee}, your way"; color: #F1E8D8; font-size: 22px; font-weight: 600;
+    }
+    Text {
+        x: 240px; y: 134px; width: parent.width - 260px; height: 20px;
+        text: "Strength"; color: #B4AA9B; font-weight: 500;
+    }
+    BrewSlider {
+        x: 241px; y: 163px; width: parent.width - 262px; height: 36px;
+        label: "Strength"; value <=> root.strength;
+    }
+    Text {
+        x: 240px; y: 208px; width: parent.width - 260px; height: 20px;
+        text: "Cup size (ml)"; color: #B4AA9B; font-weight: 500;
+    }
+    BrewSlider {
+        x: 241px; y: 237px; width: parent.width - 262px; height: 36px;
+        label: "Cup size (ml)"; minimum: 50; maximum: 500; value <=> root.volume;
+    }
+    add_milk := ActionButton {
+        x: 240px; y: 282px; width: (parent.width - 280px) / 2; height: 36px;
+        label: "Add Milk"; checkable: true;
+    }
+    add_sugar := ActionButton {
+        x: 260px + (parent.width - 280px) / 2; y: 282px;
+        width: (parent.width - 280px) / 2; height: 36px;
+        label: "Add Sugar"; checkable: true;
+    }
+    ActionButton {
+        x: 240px; y: parent.height - 80px; width: parent.width - 260px; height: 60px;
+        label: "Brew \{selected_coffee}"; primary: true;
+        clicked => { root.brew_requested(root.selected_coffee, root.strength, root.volume, add_milk.checked, add_sugar.checked); }
+    }
+}
