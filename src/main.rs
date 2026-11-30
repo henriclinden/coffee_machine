@@ -20,13 +20,27 @@ fn main() -> Result<(), slint::PlatformError> {
     });
 
     // Handle Brew Request
-    ui.on_brew_requested(|style, strength, volume, milk, sugar| {
+    let ui_handle = ui.as_weak();
+    ui.on_brew_requested(move |style, strength, volume, milk, sugar| {
         println!("Brewing {}ml of {} (Strength: {}%)", volume, style, strength);
         if milk { println!("Adding milk..."); }
         if sugar { println!("Adding sugar..."); }
+
+        let ui_handle = ui_handle.clone();
+        slint::Timer::single_shot(brew_duration(volume), move || {
+            if let Some(ui) = ui_handle.upgrade() {
+                ui.set_brewed_cups(ui.get_brewed_cups() + 1);
+                ui.set_screen(Screen::Ready);
+            }
+        });
     });
 
     ui.run()
+}
+
+/// Simulated brew time: 3 s plus 10 ms per millilitre.
+fn brew_duration(volume_ml: f32) -> Duration {
+    Duration::from_millis(3000 + (volume_ml.max(0.0) * 10.0) as u64)
 }
 
 #[cfg(test)]
@@ -74,6 +88,12 @@ mod tests {
             *result.borrow_mut() = Some((coffee.to_string(), strength, volume, milk, sugar));
         });
 
+        assert_eq!(ui.get_screen(), Screen::Intro);
+        click(100., 338.);
+        assert_eq!(ui.get_selected_coffee(), "Espresso");
+        click(400., 378.);
+        assert_eq!(ui.get_screen(), Screen::Brewer);
+
         click(100., 338.);
         assert_eq!(ui.get_selected_coffee(), "Latte");
         click(250., 181.);
@@ -84,11 +104,19 @@ mod tests {
         click(650., 300.);
         click(500., 430.);
         assert_eq!(*brewed.borrow(), Some(("Latte".into(), 0., 500., true, true)));
+        assert_eq!(ui.get_screen(), Screen::Brewing);
+        *brewed.borrow_mut() = None;
+        click(500., 430.);
+        assert_eq!(*brewed.borrow(), None);
+        ui.set_screen(Screen::Ready);
+        click(568., 400.);
+        assert_eq!(ui.get_screen(), Screen::Brewer);
 
         click(350., 300.);
         click(250., 255.);
         click(500., 430.);
         assert_eq!(*brewed.borrow(), Some(("Latte".into(), 0., 50., false, true)));
+        ui.set_screen(Screen::Brewer);
 
         let start = slint::LogicalPosition::new(250., 181.);
         let end = slint::LogicalPosition::new(770., 181.);

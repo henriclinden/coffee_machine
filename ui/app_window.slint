@@ -1,3 +1,19 @@
+import "assets/fonts/Caveat.ttf";
+
+export enum Screen { intro, brewer, brewing, ready }
+
+// Fades in like the Penpot dissolve transition and swallows clicks so they never reach the screen underneath.
+component ScreenView inherits Rectangle {
+    in property <bool> active;
+
+    opacity: root.active ? 1 : 0;
+    visible: root.active || self.opacity > 0;
+    animate opacity { duration: 350ms; easing: ease-in-out; }
+
+    TouchArea { }
+    @children
+}
+
 component CoffeeButton inherits Rectangle {
     in property <string> label;
     in property <image> icon;
@@ -52,6 +68,7 @@ component ActionButton inherits Rectangle {
     in property <string> label;
     in property <bool> primary;
     in property <bool> checkable;
+    in property <length> font-size: 16px;
     in-out property <bool> checked;
     callback clicked;
 
@@ -76,7 +93,7 @@ component ActionButton inherits Rectangle {
     Text {
         text: root.label;
         color: root.primary ? #21170D : #F1E8D8;
-        font-size: 16px;
+        font-size: root.font-size;
         font-weight: root.primary || root.checked ? 600 : 500;
         horizontal-alignment: center;
         vertical-alignment: center;
@@ -183,6 +200,28 @@ component BrewSlider inherits Rectangle {
     }
 }
 
+// Loops the two Penpot pour frames: each holds for 900ms, then dissolves into the other over 650ms.
+// The activity highlight below the copy slides in step with the pour.
+component BrewingAnimation inherits Rectangle {
+    property <float> t: mod(animation-tick() / 1ms, 3100);
+    property <float> pour: self.t < 900 ? 0 : self.t < 1550 ? (self.t - 900) / 650 : self.t < 2450 ? 1 : 1 - (self.t - 2450) / 650;
+
+    accessible-role: progress-indicator;
+    accessible-label: "Brewing in progress";
+
+    Image { source: @image-url("assets/brewing-pour-a.svg"); }
+    Image { source: @image-url("assets/brewing-pour-b.svg"); opacity: root.pour; }
+
+    Rectangle {
+        x: 374px; y: 200px; width: 304px; height: 4px;
+        border-radius: 2px; background: #625345;
+    }
+    Rectangle {
+        x: 374px + 192px * root.pour; y: 200px; width: 112px; height: 4px;
+        border-radius: 2px; background: #C99B5B;
+    }
+}
+
 export component AppWindow inherits Window {
     preferred-width: 800px;
     preferred-height: 480px;
@@ -196,6 +235,7 @@ export component AppWindow inherits Window {
     in property <string> op_time: "00:00:00";
     in property <percent> water_level: 85%;
     in property <percent> bean_level: 40%;
+    in-out property <Screen> screen: Screen.intro;
     in-out property <string> selected_coffee: "Espresso";
     in-out property <float> strength: 50.0;
     in-out property <float> volume: 200.0;
@@ -209,84 +249,234 @@ export component AppWindow inherits Window {
         image-fit: cover;
     }
 
-    Text {
-        x: 20px; y: 20px; width: 340px; height: 60px;
-        text: "Coffee brewer"; color: #F1E8D8; font-size: 24px; font-weight: 600;
-        vertical-alignment: center;
-    }
-    Text {
-        x: parent.width - 290px; y: 30px; width: 270px; height: 20px;
-        text: "Cups: \{brewed_cups}  |  Time: \{op_time}";
-        color: #B4AA9B; font-size: 14px; vertical-alignment: center;
-    }
-    Text {
-        x: parent.width - 290px; y: 50px; width: 270px; height: 20px;
-        text: "Water \{round(water_level * 100)}%     Beans \{round(bean_level * 100)}%";
-        color: #B4AA9B; font-size: 14px; vertical-alignment: center;
+    ScreenView {
+        active: root.screen == Screen.intro;
+
+        Image {
+            x: (parent.width - 200px) / 2; y: 62px; width: 200px; height: 170px;
+            source: @image-url("assets/intro-cup.svg");
+        }
+        Text {
+            x: (parent.width - 500px) / 2; y: 246px; width: 500px; height: 46px;
+            text: "Coffee brewer"; color: #F1E8D8; font-size: 36px; font-weight: 600;
+            horizontal-alignment: center; vertical-alignment: center;
+        }
+        Text {
+            x: (parent.width - 500px) / 2; y: 296px; width: 500px; height: 26px;
+            text: "Choose a drink, set the strength and size, and brew."; color: #D6C6AD;
+            horizontal-alignment: center; vertical-alignment: center;
+        }
+        ActionButton {
+            x: (parent.width - 240px) / 2; y: 350px; width: 240px; height: 56px;
+            label: "Get started"; primary: true; font-size: 17px;
+            clicked => {
+                if root.screen == Screen.intro { root.screen = Screen.brewer; }
+            }
+        }
+        Rectangle {
+            x: parent.width / 2 - 50px; y: 441px; width: 7px; height: 7px;
+            border-radius: 3.5px; background: #C99B5B;
+        }
+        Text {
+            x: parent.width / 2 - 38px; y: 432px; width: 110px; height: 24px;
+            text: "Machine ready"; color: #BFB09B; font-size: 13px; vertical-alignment: center;
+        }
     }
 
-    Text {
-        x: 20px; y: 95px; width: 200px; height: 25px;
-        text: "Choose your coffee"; color: #F1E8D8; font-weight: 600;
-        vertical-alignment: center;
-    }
-    CoffeeButton {
-        x: 20px; y: 130px; width: 200px; height: 75px;
-        label: "Espresso"; icon: @image-url("assets/espresso.svg");
-        selected: root.selected_coffee == self.label;
-        clicked => { root.selected_coffee = self.label; }
-    }
-    CoffeeButton {
-        x: 20px; y: 215px; width: 200px; height: 75px;
-        label: "Americano"; icon: @image-url("assets/americano.svg");
-        selected: root.selected_coffee == self.label;
-        clicked => { root.selected_coffee = self.label; }
-    }
-    CoffeeButton {
-        x: 20px; y: 300px; width: 200px; height: 75px;
-        label: "Latte"; icon: @image-url("assets/latte.svg");
-        selected: root.selected_coffee == self.label;
-        clicked => { root.selected_coffee = self.label; }
-    }
-    CoffeeButton {
-        x: 20px; y: 385px; width: 200px; height: 75px;
-        label: "Cappuccino"; icon: @image-url("assets/cappuccino.svg");
-        selected: root.selected_coffee == self.label;
-        clicked => { root.selected_coffee = self.label; }
+    ScreenView {
+        active: root.screen == Screen.brewer;
+
+        Text {
+            x: 20px; y: 20px; width: 340px; height: 60px;
+            text: "Coffee brewer"; color: #F1E8D8; font-size: 24px; font-weight: 600;
+            vertical-alignment: center;
+        }
+        Text {
+            x: parent.width - 290px; y: 30px; width: 270px; height: 20px;
+            text: "Cups: \{brewed_cups}  |  Time: \{op_time}";
+            color: #B4AA9B; font-size: 14px; vertical-alignment: center;
+        }
+        Text {
+            x: parent.width - 290px; y: 50px; width: 270px; height: 20px;
+            text: "Water \{round(water_level * 100)}%     Beans \{round(bean_level * 100)}%";
+            color: #B4AA9B; font-size: 14px; vertical-alignment: center;
+        }
+
+        Text {
+            x: 20px; y: 95px; width: 200px; height: 25px;
+            text: "Choose your coffee"; color: #F1E8D8; font-weight: 600;
+            vertical-alignment: center;
+        }
+        CoffeeButton {
+            x: 20px; y: 130px; width: 200px; height: 75px;
+            label: "Espresso"; icon: @image-url("assets/espresso.svg");
+            selected: root.selected_coffee == self.label;
+            clicked => { root.selected_coffee = self.label; }
+        }
+        CoffeeButton {
+            x: 20px; y: 215px; width: 200px; height: 75px;
+            label: "Americano"; icon: @image-url("assets/americano.svg");
+            selected: root.selected_coffee == self.label;
+            clicked => { root.selected_coffee = self.label; }
+        }
+        CoffeeButton {
+            x: 20px; y: 300px; width: 200px; height: 75px;
+            label: "Latte"; icon: @image-url("assets/latte.svg");
+            selected: root.selected_coffee == self.label;
+            clicked => { root.selected_coffee = self.label; }
+        }
+        CoffeeButton {
+            x: 20px; y: 385px; width: 200px; height: 75px;
+            label: "Cappuccino"; icon: @image-url("assets/cappuccino.svg");
+            selected: root.selected_coffee == self.label;
+            clicked => { root.selected_coffee = self.label; }
+        }
+
+        Text {
+            x: 240px; y: 95px; width: parent.width - 260px; height: 24px;
+            text: "\{selected_coffee}, your way"; color: #F1E8D8; font-size: 22px; font-weight: 600;
+        }
+        Text {
+            x: 240px; y: 134px; width: parent.width - 260px; height: 20px;
+            text: "Strength"; color: #B4AA9B; font-weight: 500;
+        }
+        BrewSlider {
+            x: 241px; y: 163px; width: parent.width - 262px; height: 36px;
+            label: "Strength"; value <=> root.strength;
+        }
+        Text {
+            x: 240px; y: 208px; width: parent.width - 260px; height: 20px;
+            text: "Cup size (ml)"; color: #B4AA9B; font-weight: 500;
+        }
+        BrewSlider {
+            x: 241px; y: 237px; width: parent.width - 262px; height: 36px;
+            label: "Cup size (ml)"; minimum: 50; maximum: 500; value <=> root.volume;
+        }
+        add_milk := ActionButton {
+            x: 240px; y: 282px; width: (parent.width - 280px) / 2; height: 36px;
+            label: "Add Milk"; checkable: true;
+        }
+        add_sugar := ActionButton {
+            x: 260px + (parent.width - 280px) / 2; y: 282px;
+            width: (parent.width - 280px) / 2; height: 36px;
+            label: "Add Sugar"; checkable: true;
+        }
+        ActionButton {
+            x: 240px; y: parent.height - 80px; width: parent.width - 260px; height: 60px;
+            label: "Brew \{selected_coffee}"; primary: true;
+            clicked => {
+                if root.screen == Screen.brewer {
+                    root.screen = Screen.brewing;
+                    root.brew_requested(root.selected_coffee, root.strength, root.volume, add_milk.checked, add_sugar.checked);
+                }
+            }
+        }
     }
 
-    Text {
-        x: 240px; y: 95px; width: parent.width - 260px; height: 24px;
-        text: "\{selected_coffee}, your way"; color: #F1E8D8; font-size: 22px; font-weight: 600;
+    ScreenView {
+        active: root.screen == Screen.brewing;
+
+        Text {
+            x: 20px; y: 20px; width: 260px; height: 60px;
+            text: "Coffee brewer"; color: #F1E8D8; font-size: 24px; font-weight: 600;
+            vertical-alignment: center;
+        }
+        Rectangle {
+            x: status.x + status.width - status.preferred-width - 17px; y: 45px; width: 7px; height: 7px;
+            border-radius: 3.5px; background: #C99B5B;
+        }
+        status := Text {
+            x: parent.width - 120px; y: 30px; width: 100px; height: 36px;
+            text: "Brewing"; color: #D6C6AD; font-size: 13px; font-weight: 600;
+            horizontal-alignment: right; vertical-alignment: center;
+        }
+        Rectangle {
+            x: 20px; y: 88px; width: parent.width - 40px; height: 1px;
+            background: #D3B184; opacity: 0.25;
+        }
+        if root.screen == Screen.brewing: BrewingAnimation {
+            x: 42px; y: 110px; width: 330px; height: 305px;
+        }
+        Text {
+            x: 416px; y: 150px; width: 320px; height: 24px;
+            text: root.selected_coffee; color: #D4AB79; font-weight: 600;
+            vertical-alignment: center;
+        }
+        Text {
+            x: 416px; y: 184px; width: 344px; height: 44px;
+            text: "Brewing your coffee"; color: #F1E8D8; font-size: 28px; font-weight: 600;
+            vertical-alignment: center;
+        }
+        Text {
+            x: 416px; y: 238px; width: 344px; height: 28px;
+            text: "Please keep your cup in place."; color: #D6C6AD;
+            vertical-alignment: center;
+        }
+        Text {
+            x: 416px; y: 327px; width: 304px; height: 24px;
+            text: "Preparing your coffee"; color: #BFB09B; font-size: 14px;
+            vertical-alignment: center;
+        }
     }
-    Text {
-        x: 240px; y: 134px; width: parent.width - 260px; height: 20px;
-        text: "Strength"; color: #B4AA9B; font-weight: 500;
-    }
-    BrewSlider {
-        x: 241px; y: 163px; width: parent.width - 262px; height: 36px;
-        label: "Strength"; value <=> root.strength;
-    }
-    Text {
-        x: 240px; y: 208px; width: parent.width - 260px; height: 20px;
-        text: "Cup size (ml)"; color: #B4AA9B; font-weight: 500;
-    }
-    BrewSlider {
-        x: 241px; y: 237px; width: parent.width - 262px; height: 36px;
-        label: "Cup size (ml)"; minimum: 50; maximum: 500; value <=> root.volume;
-    }
-    add_milk := ActionButton {
-        x: 240px; y: 282px; width: (parent.width - 280px) / 2; height: 36px;
-        label: "Add Milk"; checkable: true;
-    }
-    add_sugar := ActionButton {
-        x: 260px + (parent.width - 280px) / 2; y: 282px;
-        width: (parent.width - 280px) / 2; height: 36px;
-        label: "Add Sugar"; checkable: true;
-    }
-    ActionButton {
-        x: 240px; y: parent.height - 80px; width: parent.width - 260px; height: 60px;
-        label: "Brew \{selected_coffee}"; primary: true;
-        clicked => { root.brew_requested(root.selected_coffee, root.strength, root.volume, add_milk.checked, add_sugar.checked); }
+
+    ScreenView {
+        active: root.screen == Screen.ready;
+
+        Text {
+            x: 20px; y: 20px; width: 260px; height: 60px;
+            text: "Coffee brewer"; color: #F1E8D8; font-size: 24px; font-weight: 600;
+            vertical-alignment: center;
+        }
+        Rectangle {
+            x: ready_status.x + ready_status.width - ready_status.preferred-width - 17px; y: 45px; width: 7px; height: 7px;
+            border-radius: 3.5px; background: #C99B5B;
+        }
+        ready_status := Text {
+            x: parent.width - 120px; y: 30px; width: 100px; height: 36px;
+            text: "Ready"; color: #D6C6AD; font-size: 13px; font-weight: 600;
+            horizontal-alignment: right; vertical-alignment: center;
+        }
+        Rectangle {
+            x: 20px; y: 88px; width: parent.width - 40px; height: 1px;
+            background: #D3B184; opacity: 0.25;
+        }
+        Image {
+            x: 42px; y: 110px; width: 330px; height: 305px;
+            source: @image-url("assets/ready-cup.svg");
+        }
+        Text {
+            x: 416px; y: 130px; width: 320px; height: 24px;
+            text: root.selected_coffee; color: #D4AB79; font-weight: 600;
+            vertical-alignment: center;
+        }
+        Text {
+            x: 416px; y: 164px; width: 344px; height: 44px;
+            text: "Your coffee is ready"; color: #F1E8D8; font-size: 28px; font-weight: 600;
+            vertical-alignment: center;
+        }
+        Text {
+            x: 416px; y: 214px; width: 344px; height: 28px;
+            text: "You can take your cup now."; color: #D6C6AD;
+            vertical-alignment: center;
+        }
+        Text {
+            x: 412px; y: 252px; width: 330px; height: 60px;
+            text: "Have a great day!"; color: #E2BE88;
+            font-family: "Caveat"; font-size: 42px; font-weight: 400;
+            vertical-alignment: center;
+            transform-rotation: -4deg;
+        }
+        Image {
+            x: 424px; y: 312px; width: 200px; height: 16px;
+            source: @image-url("assets/salutation-underline.svg");
+            transform-rotation: -4deg;
+        }
+        ActionButton {
+            x: 416px; y: 372px; width: 304px; height: 56px;
+            label: "Brew another"; primary: true; font-size: 17px;
+            clicked => {
+                if root.screen == Screen.ready { root.screen = Screen.brewer; }
+            }
+        }
     }
 }
