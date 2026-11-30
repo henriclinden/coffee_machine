@@ -2,6 +2,7 @@
 name = "coffee_machine"
 version = "0.1.0"
 edition = "2024"
+license = "GPL-3.0-only"
 
 [dependencies]
 slint = "1.16.1"

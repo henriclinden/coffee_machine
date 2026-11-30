@@ -69,3 +69,15 @@ cargo build --release --target aarch64-unknown-linux-gnu
 ## Fonts
 
 The UI uses Inter. Install it on the target device, otherwise Slint falls back to a system font. The handwritten salutation uses [Caveat](https://github.com/googlefonts/caveat), which is bundled with the app and licensed under the SIL Open Font License. The licence is in [ui/assets/fonts/OFL.txt](./ui/assets/fonts/OFL.txt).
+
+## Licence
+
+This project is licensed under the [GNU General Public License v3.0 only](./LICENSE) (`GPL-3.0-only`).
+
+The licence follows from the packages the app uses:
+
+- **Slint** is available under GPL-3.0-only, the Slint Royalty-free licence or a commercial licence. The Royalty-free licence doesn't cover embedded devices such as this brewer, so the app uses Slint under GPL-3.0-only. To ship a closed-source build, buy a [commercial Slint licence](https://slint.dev/pricing) instead.
+- **Other Rust dependencies** use permissive licences that are compatible with GPL-3.0: MIT, Apache-2.0, BSD, Zlib, ISC, BSL-1.0, Unicode-3.0, Unlicense and CC0. Each crate's licence is listed in its package metadata; run `cargo metadata` to see them.
+- **Caveat font** (bundled) is licensed separately under the [SIL Open Font License 1.1](./ui/assets/fonts/OFL.txt). The OFL allows bundling the font with GPL software, but the font itself stays under the OFL.
+
+If you distribute the app, for example on a device, you must also provide its complete source code under GPL-3.0.
